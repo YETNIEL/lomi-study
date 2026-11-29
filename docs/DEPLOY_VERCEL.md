@@ -40,6 +40,16 @@ behind the single VPS server — no CORS, no cookie-domain work.
   **original** request URL in `req.url`, so every route behaves as
   before. There is no listener and no long-lived process. No route,
   auth, or behaviour change lives here.
+- **`api/package.json` (new)** — `{"type": "module"}` and nothing
+  else. This is load-bearing: the API bundle is ESM, and Vercel
+  decides the function file's module format from the nearest
+  `package.json`. Without it the entry compiles to CommonJS, its
+  imports become `require()`, and every `/api/*` call 500s with
+  `ERR_REQUIRE_ESM` (seen live 2026-11-29). The entry also loads the
+  bundle with dynamic `import()` rather than static imports, for the
+  same reason. `api/` is deliberately NOT a pnpm workspace member
+  (`pnpm-workspace.yaml` lists only `apps/*` and `packages/*`), so
+  this file does not affect installs.
 - **`vercel.json` (new)** — install command (corepack → pnpm 10.34.9,
   frozen lockfile), build command (shared → `prisma generate` → API
   build → `prisma migrate deploy` → seed → web build), output
