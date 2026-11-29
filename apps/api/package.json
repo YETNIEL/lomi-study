@@ -1,0 +1,51 @@
+{
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@fastify/cookie": "11.1.5",
+    "@fastify/helmet": "13.2.0",
+    "@fastify/multipart": "10.1.9",
+    "@fastify/rate-limit": "11.3.0",
+    "@lomi-study/shared": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "archiver": "8.0.0",
+    "argon2": "0.45.2",
+    "fastify": "5.12.8",
+    "jszip": "3.10.2",
+    "mammoth": "1.13.0",
+    "nodemailer": "10.6.1",
+    "pdfjs-dist": "6.5.438",
+    "playwright": "1.65.1",
+    "qrcode": "1.5.4",
+    "zod": "4.6.7"
+  },
+  "description": "lomi-study API — HTTP service for auth, certificate issuing, verification and revocation. Source code lands with the api worker (Phase 2); this package currently holds the Prisma schema, the initial migration and the template seed data.",
+  "devDependencies": {
+    "@types/archiver": "8.0.0",
+    "@types/node": "24.19.4",
+    "@types/nodemailer": "8.0.2",
+    "@types/qrcode": "1.5.6",
+    "prisma": "6.19.3",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "name": "@lomi-study/api",
+  "prisma": {
+    "schema": "prisma/schema.prisma"
+  },
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/index.ts",
+    "lint": "eslint .",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:validate": "prisma validate",
+    "seed": "tsx prisma/seed.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

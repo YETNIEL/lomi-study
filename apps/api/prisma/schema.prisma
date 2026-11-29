@@ -1,0 +1,624 @@
+// lomi-study — Prisma schema (Phase 1).
+// PostgreSQL 16. Certificate numbering, verification and revocation rules are
+// documented in docs/RULES.md; the overall shape in docs/ARCHITECTURE.md.
+//
+// Phase 1 models only. The ISSUER role is deliberately NOT in the Role enum
+// yet — it is reserved for Phase 3 (see @lomi-study/shared constants).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  ISSUER
+}
+
+enum CertificateStatus {
+  VALID
+  REVOKED
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  name               String?
+  role               Role     @default(STUDENT)
+  emailVerified      Boolean  @default(false)
+  mustChangePassword Boolean  @default(false)
+  // Focus Suite (Phase 2).
+  displayName          String?
+  leaderboardOptIn     Boolean @default(false)
+  leaderboardAnonymous Boolean @default(false)
+  focusSettings        Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  sessions     Session[]
+  certificates Certificate[]
+
+  focusSessions         FocusSession[]
+  streakDays            StreakDay[]
+  leaderboardEntries    LeaderboardEntry[]
+  focusGroupsCreated    FocusGroup[]       @relation("FocusGroupCreator")
+  focusGroupMemberships FocusGroupMember[]
+
+  // Phase 3.
+  gpaProfile    GpaProfile?
+  announcements Announcement[]
+  decks         Deck[]
+  reviewLogs    ReviewLog[]
+  notes         Note[]
+  syncTombstones SyncTombstone[]
+
+  // Phase 4 (AI + quizzes).
+  uploadedFiles UploadedFile[]
+  quizzes       Quiz[]
+  quizAttempts  QuizAttempt[]
+  aiUsageLogs   AiUsageLog[]
+
+  // Phase 5 (rooms + games).
+  studyRoomsHosted StudyRoom[]   @relation("StudyRoomHost")
+  roomMemberships  RoomMember[]
+  roomMessages     RoomMessage[]
+  gameScores       GameScore[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model CertificateTemplate {
+  id         String   @id @default(cuid())
+  key        String   @unique
+  label      String
+  code       String   @unique
+  citation   String
+  designJson Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  certificates Certificate[]
+}
+
+model Certificate {
+  id                 String            @id @default(cuid())
+  number             String            @unique
+  publicToken        String            @unique
+  eventCode          String            @default("AASTU-FW26")
+  sequence           Int
+  batchId            String?
+  recipientName      String
+  programLine        String
+  dateText           String?
+  placeText          String?
+  presidentName      String?
+  presidentTitle     String?
+  citation           String
+  signatureImageUrl  String?
+  status             CertificateStatus @default(VALID)
+  issuedAt           DateTime          @default(now())
+  revokedAt          DateTime?
+  revokeReason       String?
+  templateId         String
+  issuedById         String
+
+  template CertificateTemplate @relation(fields: [templateId], references: [id])
+  issuedBy User               @relation(fields: [issuedById], references: [id])
+
+  @@unique([eventCode, templateId, sequence])
+  @@index([batchId])
+  @@index([status])
+}
+
+model CertificateCounter {
+  eventCode    String
+  templateId   String
+  nextSequence Int @default(1)
+
+  @@id([eventCode, templateId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([action])
+}
+
+// ---------------------------------------------------------------------------
+// Focus Suite (Phase 2). Rules: docs/RULES.md §9–§11.
+// ---------------------------------------------------------------------------
+
+enum FocusKind {
+  FOCUS
+  SHORT_BREAK
+  LONG_BREAK
+}
+
+enum FocusSessionStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+model FocusSession {
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           FocusKind           @default(FOCUS)
+  taskLabel      String?
+  status         FocusSessionStatus  @default(ACTIVE)
+  plannedMinutes Int
+  startedAt      DateTime            @default(now())
+  endedAt        DateTime?
+  pausedSeconds  Int                 @default(0)
+  pausedAt       DateTime?
+  focusedMinutes Int?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, startedAt])
+}
+
+model StreakDay {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
+  focusedMinutes Int      @default(0)
+  counted        Boolean  @default(false)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+enum LeaderboardPeriod {
+  WEEKLY
+  ALL_TIME
+}
+
+model LeaderboardEntry {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period         LeaderboardPeriod
+  periodKey      String
+  focusedMinutes Int               @default(0)
+  streak         Int               @default(0)
+  displayName    String?
+  anonymous      Boolean           @default(false)
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([userId, period, periodKey])
+  @@index([period, periodKey, focusedMinutes])
+}
+
+enum FocusGroupType {
+  CLASS
+  DORM
+  CLUB
+}
+
+model FocusGroup {
+  id          String             @id @default(cuid())
+  name        String
+  type        FocusGroupType
+  inviteCode  String             @unique
+  createdById String
+  createdBy   User               @relation("FocusGroupCreator", fields: [createdById], references: [id])
+  createdAt   DateTime           @default(now())
+
+  members FocusGroupMember[]
+}
+
+model FocusGroupMember {
+  id       String     @id @default(cuid())
+  groupId  String
+  group    FocusGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isHost   Boolean    @default(false)
+  joinedAt DateTime   @default(now())
+
+  @@unique([groupId, userId])
+}
+
+// ---------------------------------------------------------------------------
+// GPA, announcements, flashcards, notes, sync, issuer invites (Phase 3).
+// Rules: docs/RULES.md §12–§13. The grading scale is a placeholder labelled
+// UNVERIFIED (see @lomi-study/shared GRADING_SCALES); it is not AASTU's
+// official scale.
+// ---------------------------------------------------------------------------
+
+model GpaProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gradingScaleKey String   @default("aastu-placeholder")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  courses Course[]
+}
+
+model Course {
+  id           String     @id @default(cuid())
+  profileId    String
+  profile      GpaProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name         String
+  code         String?
+  creditHours  Float
+  grade        String?
+  semester     String
+  isPlanned    Boolean    @default(false)
+  clientId     String?    @unique
+  updatedAt    DateTime   @updatedAt
+  createdAt    DateTime   @default(now())
+
+  @@index([profileId, semester])
+}
+
+enum AnnouncementTemplate {
+  EVENT
+  DEADLINE
+  CLASS_CANCELLATION
+  CLUB_CALL
+  EXAM_NOTICE
+  GENERAL
+}
+
+model Announcement {
+  id           String               @id @default(cuid())
+  userId       String
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template     AnnouncementTemplate
+  title        String
+  body         String
+  dateTime     DateTime?
+  place        String?
+  audience     String?
+  contact      String?
+  callToAction String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model Deck {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  tags        String[] @default([])
+  clientId    String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cards Card[]
+
+  @@index([userId, updatedAt])
+}
+
+model Card {
+  id           String   @id @default(cuid())
+  deckId       String
+  deck         Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  front        String
+  back         String
+  imageUrl     String?
+  tags         String[] @default([])
+  easeFactor   Float    @default(2.5)
+  intervalDays Float    @default(0)
+  repetitions  Int      @default(0)
+  dueAt        DateTime @default(now())
+  clientId     String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reviews ReviewLog[]
+
+  @@index([deckId, dueAt])
+}
+
+model ReviewLog {
+  id           String   @id @default(cuid())
+  cardId       String
+  card         Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quality      Int
+  intervalDays Float
+  easeFactor   Float
+  repetitions  Int
+  reviewedAt   DateTime @default(now())
+
+  @@index([cardId, reviewedAt])
+}
+
+model Note {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  bodyMarkdown String
+  tags         String[] @default([])
+  // Loose link to a deck (no relation): a deck may be deleted without
+  // deleting the note, and a note may reference a deck id that is gone.
+  deckId       String?
+  clientId     String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+/// A tombstone left when a syncable row (course/deck/card/note) is deleted,
+/// so GET /sync/pull can tell clients the row is gone. Pruned after 30 days.
+model SyncTombstone {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String
+  clientId   String
+  deletedAt  DateTime @default(now())
+
+  @@unique([userId, entityType, clientId])
+  @@index([userId, deletedAt])
+}
+
+/// An issuer invitation: the raw token is emailed/logged once and never
+/// stored; only its SHA-256 hash is kept here. Expires after 7 days.
+model InviteToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  role      Role
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
+// ---------------------------------------------------------------------------
+// AI + quizzes (Phase 4). Rules: docs/RULES.md §17–§18.
+// Uploaded files are UNTRUSTED data: stored under apps/api/uploads/<userId>/,
+// never served publicly, never executed, never interpolated into a system
+// prompt outside a delimited block. Quiz questions are grounded: every
+// question carries a verbatim excerpt from the source file.
+// ---------------------------------------------------------------------------
+
+model UploadedFile {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  storagePath   String
+  extractedText String?  @db.Text
+  pageCount     Int?
+  createdAt     DateTime @default(now())
+
+  quizzes Quiz[]
+
+  @@index([userId, createdAt])
+}
+
+enum QuizStatus {
+  DRAFT
+  READY
+}
+
+enum QuizQuestionType {
+  MCQ
+  TRUE_FALSE
+  FILL_BLANK
+  SHORT_ANSWER
+}
+
+model Quiz {
+  id                    String     @id @default(cuid())
+  userId                String
+  user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId                String?
+  file                  UploadedFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  title                 String
+  sourceName            String
+  allowOutsideKnowledge Boolean    @default(false)
+  status                QuizStatus @default(DRAFT)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([userId, createdAt])
+}
+
+model QuizQuestion {
+  id              String           @id @default(cuid())
+  quizId          String
+  quiz            Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  type            QuizQuestionType
+  question        String
+  options         Json?
+  answer          String
+  explanation     String?
+  topic           String?
+  sourcePage      Int?
+  sourceSection   String?
+  excerpt         String
+  outsideKnowledge Boolean         @default(false)
+  order           Int
+
+  @@index([quizId, order])
+}
+
+enum AttemptMode {
+  PRACTICE
+  TIMED
+  EXAM
+}
+
+model QuizAttempt {
+  id          String      @id @default(cuid())
+  quizId      String
+  quiz        Quiz        @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode        AttemptMode
+  startedAt   DateTime    @default(now())
+  submittedAt DateTime?
+  score       Float?
+  answers     Json?
+
+  @@index([quizId, userId, startedAt])
+}
+
+model AiUsageLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider         String
+  model            String
+  purpose          String
+  inputTokens      Int
+  outputTokens     Int
+  estimatedCostUsd Float
+  requestId        String
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Group study rooms + game scores (Phase 5). Rules: docs/RULES.md §19–§20.
+// The room timer is server-authoritative and timestamp-based (same model
+// as the Phase 2 Pomodoro): state is derived from startedAt/endsAt on
+// every read, so two clients always agree. Game scores grant ZERO focus
+// minutes and ZERO streak credit — they never touch FocusSession,
+// StreakDay or LeaderboardEntry.
+// ---------------------------------------------------------------------------
+
+enum RoomMemberRole {
+  HOST
+  MEMBER
+}
+
+enum RoomTimerState {
+  IDLE
+  FOCUS
+  BREAK
+}
+
+enum GameKind {
+  MEMORY_MATCH
+  WORD_SCRAMBLE
+  HANGMAN
+  SPEED_QUIZ
+  ARCADE
+}
+
+model StudyRoom {
+  id         String   @id @default(cuid())
+  name       String
+  inviteCode String   @unique
+  hostId     String
+  host       User     @relation("StudyRoomHost", fields: [hostId], references: [id])
+  createdAt  DateTime @default(now())
+
+  members  RoomMember[]
+  messages RoomMessage[]
+  timer    RoomTimer?
+
+  @@index([hostId])
+}
+
+model RoomMember {
+  id         String         @id @default(cuid())
+  roomId     String
+  room       StudyRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       RoomMemberRole @default(MEMBER)
+  mutedUntil DateTime?
+  joinedAt   DateTime       @default(now())
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model RoomMessage {
+  id         String    @id @default(cuid())
+  roomId     String
+  room       StudyRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body       String
+  flagged    Boolean   @default(false)
+  flagReason String?
+  createdAt  DateTime  @default(now())
+
+  @@index([roomId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model RoomTimer {
+  id              String         @id @default(cuid())
+  roomId          String         @unique
+  room            StudyRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  state           RoomTimerState @default(IDLE)
+  durationMinutes Int?
+  cycle           Int            @default(0)
+  startedAt       DateTime?
+  endsAt          DateTime?
+  pausedAt        DateTime?
+  updatedAt       DateTime       @updatedAt
+}
+
+model GameScore {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game            GameKind
+  score           Int
+  deckId          String?
+  quizId          String?
+  durationSeconds Int
+  clientTimestamp DateTime?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, game, createdAt])
+  @@index([game, score])
+  // Idempotency: the web retries a pending score on reconnect, and a
+  // retry can land after the first submit already committed (e.g. the
+  // first POST was aborted by a navigation after the server stored
+  // it). Same user + game + client timestamp is the same submission.
+  @@unique([userId, game, clientTimestamp])
+}

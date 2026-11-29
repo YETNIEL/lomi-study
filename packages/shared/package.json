@@ -1,0 +1,28 @@
+{
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "description": "Shared branding, constants, types, Zod contracts and utilities for lomi-study. Compiled to dist/; the api and web apps import it as @lomi-study/shared. Rebuild after any source change: pnpm --filter @lomi-study/shared run build (also runs automatically as the repo postinstall).",
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "name": "@lomi-study/shared",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "version": "0.1.0"
+}
