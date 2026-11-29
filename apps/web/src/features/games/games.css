@@ -1,0 +1,23 @@
+/* Games: flip animation for Memory Match tiles. */
+.memory-tile {
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.memory-tile:active {
+  transform: scale(0.97);
+}
+
+/* The catch board is a fixed grid; items are DOM cells, no animation. */
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-tile {
+    transition: none;
+  }
+
+  .memory-tile:active {
+    transform: none;
+  }
+}

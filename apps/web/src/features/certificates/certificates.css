@@ -1,0 +1,574 @@
+/* ==========================================================================
+   Certificate designs — ported from the original single-file prototype
+   (Freshman_Welcoming_Certificate_Maker__2.html), stylesheet lines 44-333.
+   Fixed canvas 1123 x 794 px (A4 landscape ratio). Colours are the exact
+   hex values from the prototype, cross-checked against the seed data in
+   apps/api/prisma/seed-data.ts:
+     coordinator: cream paper #fdf8ec, navy #16233f, edge band #1a2c49
+     supervisor:  white paper, teal band gradient #0e4f4a -> #14655f -> #0d423e
+     volunteer:   warm paper #fdf6e9, bronze frame/laurel #a06a1c
+   Deliberate differences from the prototype:
+   - No watermark: the prototype's faint watermark is the AASTU logo, which
+     must never be served (permission unconfirmed). It is simply omitted.
+   - The coordinator's right edge band is plain navy CSS (#1a2c49) instead
+     of the prototype's patterned PNG (the extracted reference PNG is
+     reference-only; plain CSS is the documented fallback).
+   - The crest <img> points at the placeholder crest (config.crestPath),
+     never at the extracted crest.png.
+   - The QR code is an <img> fed by a client-side data URL (qrcode package)
+     instead of the prototype's <canvas>.
+   - The supervisor design gains the date/place line in its footer (the
+     prototype omitted it there); every certificate must show date + place.
+   - A small DRAFT tag is added when the OFFICIAL_DRAFT flag is on.
+   ========================================================================== */
+
+.cert {
+  width: 1123px;
+  height: 794px;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #1c2434;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  flex: 0 0 auto;
+  text-align: left;
+}
+.cert * {
+  box-sizing: border-box;
+}
+.cert .uni {
+  font-family: "Cinzel", serif;
+  letter-spacing: 0.14em;
+}
+.cert .recipient {
+  font-family: "Playfair Display", serif;
+  font-weight: 700;
+  color: #16233f;
+  line-height: 1.12;
+  word-break: break-word;
+}
+.cert .cite {
+  font-size: 23px;
+  line-height: 1.5;
+  color: #3c4356;
+  font-weight: 500;
+}
+.cert .sig-line {
+  border-bottom: 2px solid #2a3350;
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.cert .sig-line img.sig-img {
+  display: block;
+  max-height: 44px;
+  max-width: 88%;
+  object-fit: contain;
+}
+.cert .sig-cap {
+  text-align: center;
+  margin-top: 8px;
+}
+.cert .sig-cap .who {
+  font-family: "Public Sans", sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  color: #1c2434;
+}
+.cert .sig-cap .role {
+  font-family: "Public Sans", sans-serif;
+  font-size: 13px;
+  color: #5b6577;
+  letter-spacing: 0.04em;
+}
+.cert .qrbox {
+  text-align: center;
+}
+.cert .qrbox img {
+  display: block;
+  margin: 0 auto;
+  width: 118px;
+  height: 118px;
+}
+.cert .qr-cap {
+  font-family: "Public Sans", sans-serif;
+  font-size: 11.5px;
+  color: #5b6577;
+  line-height: 1.45;
+  margin-top: 6px;
+  letter-spacing: 0.02em;
+}
+.cert .certno {
+  font-family: "Public Sans", sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  color: #7a8194;
+}
+.cert .datebox {
+  text-align: center;
+}
+.cert .datebox .dline {
+  border-bottom: 2px solid #2a3350;
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 600;
+  color: #1c2434;
+  padding-bottom: 4px;
+}
+.cert .datebox .dcap {
+  font-family: "Public Sans", sans-serif;
+  font-size: 13px;
+  color: #5b6577;
+  margin-top: 8px;
+  letter-spacing: 0.04em;
+}
+
+/* Draft label — shown on every rendered certificate while OFFICIAL_DRAFT. */
+.cert .cert-draft {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-family: "Public Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #b3261e;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #b3261e;
+  border-radius: 99px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+/* --- Design 1: Coordinator — classic cream & navy --- */
+.cert-coord {
+  background: #fdf8ec;
+  color: #1c2434;
+}
+.cert-coord .edge-l {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 15px;
+  background: #16233f;
+}
+.cert-coord .edge-l::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #c9a44f;
+}
+.cert-coord .edge-r {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 200px;
+  background-color: #1a2c49;
+}
+.cert-coord .inner {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 38px 250px 36px 76px;
+}
+.cert-coord .toprow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 30px;
+}
+.cert-coord .kicker {
+  font-family: "Public Sans", sans-serif;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.32em;
+  color: #a88238;
+}
+.cert-coord h3.title {
+  margin: 10px 0 0;
+  line-height: 1.06;
+}
+.cert-coord h3.title .t1 {
+  display: block;
+  font-family: "Cinzel", serif;
+  font-size: 54px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #16233f;
+}
+.cert-coord h3.title .t2 {
+  display: block;
+  font-family: "Cinzel", serif;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  color: #16233f;
+  margin-top: 5px;
+}
+.cert-coord .logowrap {
+  flex: 0 0 auto;
+  text-align: center;
+}
+.cert-coord .logo-mark {
+  height: 134px;
+  width: auto;
+  display: block;
+}
+.cert-coord .estline {
+  margin-top: 7px;
+  font-family: "Public Sans", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #8a6d1f;
+}
+.cert-coord .presented {
+  margin-top: 16px;
+  font-size: 21.5px;
+  font-style: italic;
+  color: #5b6577;
+  font-weight: 500;
+}
+.cert-coord .recipient {
+  color: #16233f;
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+}
+.cert-coord .name-rule {
+  width: 100%;
+  height: 2.5px;
+  background: #16233f;
+  margin: 10px 0 0;
+}
+.cert-coord .cols {
+  display: flex;
+  gap: 52px;
+  margin-top: 16px;
+  align-items: flex-start;
+}
+.cert-coord .col-main {
+  flex: 1;
+  min-width: 0;
+}
+.cert-coord .cite {
+  color: #3c4356;
+  font-size: 21px;
+  line-height: 1.48;
+  margin: 0;
+  max-width: 560px;
+}
+.cert-coord .given {
+  margin-top: 14px;
+  font-size: 19.5px;
+  font-style: italic;
+  color: #5b6577;
+}
+.cert-coord .sigwrap {
+  position: absolute;
+  right: 250px;
+  bottom: 36px;
+  width: 272px;
+}
+.cert-coord .sig-line {
+  border-color: #16233f;
+  height: 48px;
+}
+.cert-coord .sig-cap .role {
+  color: #a88238;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+}
+.cert-coord .foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 26px;
+}
+.cert-coord .qrbox {
+  text-align: left;
+}
+.cert-coord .qrbox img {
+  margin: 0;
+}
+.cert-coord .qr-cap {
+  color: #6d5a26;
+}
+.cert-coord .certno {
+  color: #8a6d1f;
+}
+.cert-coord .qr-stack .cat-chip {
+  display: inline-block;
+  margin-top: 12px;
+}
+.cert-coord .cat-chip {
+  font-family: "Public Sans", sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.26em;
+  font-size: 12.5px;
+  color: #e9cf7a;
+  background: #16233f;
+  border: 1.5px solid #c9a44f;
+  padding: 8px 18px 8px 22px;
+  border-radius: 4px;
+}
+
+/* --- Design 2: Supervisor — modern teal band --- */
+.cert-super {
+  background: #ffffff;
+  display: flex;
+}
+.cert-super .band {
+  flex: 0 0 218px;
+  background: linear-gradient(180deg, #0e4f4a, #14655f 55%, #0d423e);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 20px 30px;
+  text-align: center;
+  position: relative;
+}
+.cert-super .band::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: #c9a44f;
+}
+.cert-super .band .crest {
+  height: 92px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.cert-super .band .uni {
+  font-size: 14.5px;
+  margin-top: 16px;
+  line-height: 1.65;
+  color: #eafaf6;
+}
+.cert-super .band .est {
+  margin-top: auto;
+  font-family: "Public Sans", sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #9fd4cb;
+}
+.cert-super .band .vert {
+  writing-mode: vertical-rl;
+  font-family: "Cinzel", serif;
+  letter-spacing: 0.5em;
+  font-size: 15px;
+  color: #cfe8e2;
+  margin-top: 26px;
+}
+.cert-super .main {
+  flex: 1;
+  padding: 52px 60px 40px 54px;
+  display: flex;
+  flex-direction: column;
+}
+.cert-super .kicker {
+  font-family: "Public Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #14655f;
+}
+.cert-super h3.title {
+  font-family: "Playfair Display", serif;
+  font-size: 52px;
+  margin: 8px 0 0;
+  color: #10312e;
+  font-weight: 800;
+}
+.cert-super .presented {
+  margin-top: 26px;
+  font-size: 21px;
+  font-style: italic;
+  color: #5b6577;
+}
+.cert-super .recipient {
+  font-size: 54px;
+  color: #0d3a36;
+  margin-top: 6px;
+  max-width: 800px;
+}
+.cert-super .name-rule {
+  width: 480px;
+  max-width: 75%;
+  height: 3px;
+  background: #14655f;
+  margin: 12px 0 16px;
+  position: relative;
+}
+.cert-super .name-rule::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #c9a44f;
+}
+.cert-super .cite {
+  max-width: 760px;
+}
+.cert-super .cat-chip {
+  align-self: flex-start;
+  margin-top: 18px;
+  font-family: "Public Sans", sans-serif;
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.18em;
+  color: #fff;
+  background: #14655f;
+  padding: 8px 16px;
+  border-radius: 99px;
+}
+.cert-super .foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+.cert-super .sigwrap {
+  width: 290px;
+}
+.cert-super .sig-line {
+  border-color: #0d3a36;
+}
+.cert-super .datebox .dline {
+  border-color: #0d3a36;
+}
+
+/* --- Design 3: Volunteer — warm bronze & laurel --- */
+.cert-vol {
+  background: #fdf6e9;
+  padding: 30px;
+}
+.cert-vol .frame {
+  position: absolute;
+  inset: 20px;
+  border: 2.5px solid #a06a1c;
+  pointer-events: none;
+}
+.cert-vol .frame::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #c99b45;
+}
+.cert-vol .inner {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 90px 28px;
+}
+.cert-vol .top-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.cert-vol .crest {
+  height: 88px;
+}
+.cert-vol .uni {
+  font-size: 20px;
+  color: #6d4a10;
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.5;
+}
+.cert-vol .uni small {
+  display: block;
+  font-size: 13.5px;
+  letter-spacing: 0.3em;
+  color: #a06a1c;
+}
+.cert-vol h3.title {
+  font-family: "Playfair Display", serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 50px;
+  color: #54390a;
+  margin: 20px 0 0;
+}
+.cert-vol .presented {
+  margin-top: 14px;
+  font-size: 20.5px;
+  color: #7c6a45;
+  font-style: italic;
+}
+.cert-vol .name-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  max-width: 940px;
+}
+.cert-vol .laurel {
+  flex: 0 0 auto;
+  opacity: 0.85;
+}
+.cert-vol .recipient {
+  font-size: 55px;
+  color: #54390a;
+}
+.cert-vol .cite {
+  max-width: 800px;
+  margin-top: 14px;
+  color: #57492c;
+}
+.cert-vol .cat-chip {
+  margin-top: 16px;
+  font-family: "Cinzel", serif;
+  letter-spacing: 0.26em;
+  font-size: 15px;
+  color: #a06a1c;
+}
+.cert-vol .cat-chip::before,
+.cert-vol .cat-chip::after {
+  content: "—";
+  color: #c99b45;
+  margin: 0 10px;
+}
+.cert-vol .foot {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.cert-vol .sigwrap {
+  width: 300px;
+}
+.cert-vol .sig-line {
+  border-color: #54390a;
+}
+.cert-vol .datebox .dline {
+  border-color: #54390a;
+}

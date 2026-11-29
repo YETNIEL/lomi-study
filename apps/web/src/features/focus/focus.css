@@ -1,0 +1,43 @@
+/* Focus Suite styles: flame pulse + flicker, disabled entirely under
+ * prefers-reduced-motion. All other focus styling uses Tailwind. */
+
+@keyframes focus-flame-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.flame-pulse {
+  animation: focus-flame-pulse 1.6s ease-in-out infinite;
+}
+
+/* The flame itself flickers (scale around its base) while the badge
+ * pulses — two transform-only animations, no layout work. */
+@keyframes focus-flame-flicker {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1);
+  }
+  30% {
+    transform: scaleY(1.1) scaleX(0.96);
+  }
+  60% {
+    transform: scaleY(0.94) scaleX(1.04);
+  }
+}
+
+.flame-flicker {
+  transform-origin: 50% 100%;
+  animation: focus-flame-flicker 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flame-pulse,
+  .flame-flicker {
+    animation: none;
+  }
+}

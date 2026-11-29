@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: the `.dark` class on <html> (set by
+ * lib/theme.tsx from the stored choice or prefers-color-scheme)
+ * drives the `dark:` variant. Tailwind v4's default is the
+ * prefers-color-scheme media query, which would ignore the toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Noto Sans Ethiopic — self-hosted (OFL).
+ * Source: Google Fonts, file
+ * https://fonts.gstatic.com/s/notosansethiopic/v50/7cHAv50vjIepfJVOZZgcpQ5B9FBTH9KGNfhSTgtoow1KVnIv4gckut2Q.woff2
+ * (Ethiopic subset, variable font covering weights 400-700), downloaded
+ * 2026-11-28 into public/assets/fonts/NotoSansEthiopic.woff2. */
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/assets/fonts/NotoSansEthiopic.woff2") format("woff2");
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E, U+1E7E0-1E7E6;
+}
+
+:root {
+  --navy: #16233f;
+  --navy-2: #1a2c49;
+  --gold: #a88238;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #eef0f4;
+  color: #1c2434;
+  font-family:
+    "Public Sans",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    "Noto Sans Ethiopic",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dark theme surfaces: the same page background the light theme uses,
+ * inverted. Component colours come from `dark:` Tailwind classes; this
+ * covers the page chrome (body, scrollbars, form controls). */
+.dark {
+  color-scheme: dark;
+}
+
+.dark body {
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+/* Amharic UI text renders in the bundled Ethiopic font. */
+[lang="am"] {
+  font-family: "Noto Sans Ethiopic", "Public Sans", system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------ */
+/* Accessibility: visible focus + 44px minimum touch targets.         */
+/* ------------------------------------------------------------------ */
+
+/* A focus ring that is visible in both themes and on every control,
+ * including controls whose own classes remove the outline. */
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.dark :focus-visible {
+  outline-color: #93c5fd;
+}
+
+/* WCAG 2.2 AA target size: every interactive element is at least
+ * 44px tall. Checkboxes/radios keep a 24px box but their <label>
+ * carries the 44px hit area (see the label rule below). File and
+ * hidden inputs are excluded (they are not tapped directly). */
+:where(main, header, footer)
+  :is(
+    button,
+    a,
+    select,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])
+  ) {
+  min-height: 44px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  min-width: 22px;
+  min-height: 22px;
+}
+
+label:has(input[type="checkbox"]),
+label:has(input[type="radio"]) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Skip link: visible only when focused (keyboard users). */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: #16233f;
+  color: #fff;
+  font-weight: 700;
+  transition:
+    top 150ms ease,
+    opacity 150ms ease;
+}
+
+.skip-link:focus-visible {
+  top: 1rem;
+  outline-color: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion: every animation below uses transform/opacity only, so it    */
+/* composites at 60 fps without layout thrash. All of it is disabled   */
+/* under prefers-reduced-motion.                                       */
+/* ------------------------------------------------------------------ */
+
+/* Route transition: the <main> content fades + rises 6px on navigation.
+ * Applied to a keyed wrapper in App.tsx so it re-runs per route. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter 220ms ease-out;
+}
+
+/* Progress-ring arc: smooth dashoffset change, no layout work. */
+.progress-ring-arc {
+  transition: stroke-dashoffset 300ms ease;
+}
+
+/* Leaderboard rank movement: rows glide when their order changes
+ * (the list re-renders with a new key order; each row animates in). */
+@keyframes rank-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rank-row {
+  animation: rank-in 300ms ease-out;
+  transition:
+    transform 300ms ease,
+    opacity 300ms ease;
+}
+
+/* Skeleton loaders: opacity pulse only (no background-position
+ * shimmer, which would be paint work on every frame). */
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton {
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* Confetti: fixed layer, pieces fall + spin via transform only. */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-5vh) rotate(0deg);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) rotate(var(--confetti-spin, 720deg));
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  animation-name: confetti-fall;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.6, 1);
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .rank-row,
+  .skeleton,
+  .progress-ring-arc,
+  .confetti-piece {
+    animation: none;
+    transition: none;
+  }
+
+  /* No celebration motion at all when motion is reduced. */
+  .confetti-layer {
+    display: none;
+  }
+
+  .skip-link {
+    transition: none;
+  }
+}
