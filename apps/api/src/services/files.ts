@@ -25,8 +25,22 @@ const SERVICE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const MAX_DAILY_UPLOAD_BYTES = 50 * 1024 * 1024;
-/** apps/api/uploads/ — gitignored, never served publicly. */
-export const UPLOAD_DIR = path.resolve(SERVICE_DIR, "../../uploads");
+/**
+ * Upload storage directory.
+ *
+ * Default `apps/api/uploads/` (gitignored, never served publicly). The
+ * file is only needed transiently: extraction runs at upload time and
+ * quiz generation reads the extracted text from the database, never the
+ * file again — so on a read-only serverless filesystem (Vercel) point
+ * this at a writable temp dir instead, e.g. `UPLOAD_DIR=/tmp/lomi-study-uploads`.
+ * The stored `storagePath` in the database then points at an ephemeral
+ * path; nothing re-reads it, so that is harmless.
+ */
+export const UPLOAD_DIR = (() => {
+  const fromEnv = process.env.UPLOAD_DIR?.trim();
+  if (fromEnv) return path.resolve(fromEnv);
+  return path.resolve(SERVICE_DIR, "../../uploads");
+})();
 
 export const ACCEPTED_MIME_TYPES: Record<string, string[]> = {
   "application/pdf": [".pdf"],

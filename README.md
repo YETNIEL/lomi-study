@@ -19,7 +19,9 @@ Shared 64/64 tests (8 files), API 77/77 (12 files), web 151/151
 (24 files) at HEAD `0aa270d`. The stack has **not** yet been deployed to
 a VPS: `docker compose up` is unverified (no Docker in this VM) and no
 VPS host/SSH credentials have been provided. See `docs/DEPLOY.md` for
-exactly what is still needed to go live.
+exactly what is still needed to go live. A Vercel Hobby path (no card,
+Neon Postgres, one project) is adapted in `docs/DEPLOY_VERCEL.md` and
+also not yet deployed.
 
 ## Stack
 

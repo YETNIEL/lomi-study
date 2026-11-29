@@ -42,7 +42,7 @@ import { syncRoutes } from "./routes/sync.js";
 import { templateRoutes } from "./routes/templates.js";
 import { verifyRoutes } from "./routes/verify.js";
 
-async function ensureSeedAdmin(config: AppConfig): Promise<void> {
+export async function ensureSeedAdmin(config: AppConfig): Promise<void> {
   const existingAdmin = await prisma.user.findFirst({ where: { role: "ADMIN" } });
   if (existingAdmin) return;
   if (!config.ADMIN_EMAIL || !config.ADMIN_PASSWORD) {

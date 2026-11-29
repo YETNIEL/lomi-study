@@ -7,6 +7,10 @@
 
 generator client {
   provider = "prisma-client-js"
+  // Vercel's runtime is Amazon Linux (OpenSSL 3): generate the engine for
+  // it as well as the build machine's platform, so `prisma generate` on a
+  // developer machine still produces a client that runs on Vercel.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

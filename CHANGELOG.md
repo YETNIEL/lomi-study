@@ -3,6 +3,51 @@
 All notable changes to lomi-study, in reverse chronological order.
 Versioning is `0.x.y` until the first deployed release.
 
+## 0.7.0 — 2026-11-29 (Vercel Hobby deployment adaptation)
+
+- The repo now deploys on Vercel Hobby (no card) as ONE project —
+  static Vite frontend + a serverless Fastify API on the same origin —
+  against the Neon free Postgres. See `docs/DEPLOY_VERCEL.md` for the
+  env-var table, the dashboard steps, the verified limits, and what is
+  degraded on this tier. **Not deployed yet:** no Vercel login exists in
+  this VM, so the dashboard deploy and every Vercel-side check are
+  still to be done by the owner.
+- `api/index.ts` (new): serverless entry point — lazily builds the
+  Fastify app once per function container, connects Prisma, bootstraps
+  the seed admin idempotently (a transient DB failure there is logged,
+  not fatal), and forwards the platform's `(req, res)` to the app's
+  HTTP server. No route, auth, or behaviour change.
+- `vercel.json` (new): corepack → pnpm 10.34.9 install (frozen
+  lockfile); build = shared → `prisma generate` → API build →
+  `prisma migrate deploy` + seed against `DIRECT_DATABASE_URL` →
+  web build; output `apps/web/dist`; rewrites `/api/:path*` →
+  `/api/index` then SPA fallback to `/index.html`; function
+  `maxDuration: 300`, `regions: ["fra1"]`.
+- `apps/api/src/index.ts`: `ensureSeedAdmin` is now exported (one-word
+  change, no behaviour change). `apps/api/src/services/files.ts`:
+  `UPLOAD_DIR` is overridable from the environment (default unchanged;
+  `/tmp/lomi-study-uploads` on Vercel). `apps/api/prisma/schema.prisma`:
+  `binaryTargets = ["native", "rhel-openssl-3.0.x"]` so the generated
+  client runs on Vercel's Amazon Linux runtime.
+- Honest limits (verified against Vercel's docs and the code): Hobby
+  max duration 300 s — a live SSE room stream is cut there and the
+  client reconnects with backoff and re-syncs from the snapshot (the
+  timer, derived from `endsAt`, survives); presence is per-instance
+  in-memory and can disagree across instances. Request bodies cap at
+  4.5 MB (the app's 20 MB upload limit is never reached). No Chromium
+  (PNG/PDF export stays `503 RENDER_UNAVAILABLE`), AI off without a
+  key, no SMTP, cold starts.
+- Verification (2026-11-29, local dev DB): typecheck, lint, format,
+  production builds (shared, API, web) all pass; shared 64/64, web
+  166/166, API 77/79 — the 2 failures are the Chromium render tests
+  returning the designed 503 because no Chromium can launch in this VM
+  (environment, not this change); serverless simulation 11/11
+  (health, health/db, register/login/me, unknown-token verify 200,
+  cold-start seed-admin login, upload into `UPLOAD_DIR`, room create,
+  live SSE snapshot) by delegating real HTTP requests to the exported
+  handler. Not verified: the real Vercel build, rewrites, function
+  bundling, or any Vercel→Neon connection.
+
 ## 0.6.0 — 2026-11-29 (Phase 6 release: docs, deploy, security)
 
 - Docs completed and audited against the code: README rewritten (was
