@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Placeholder crest — not the official AASTU logo">
+  <title>AASTU — PLACEHOLDER CREST</title>
+  <circle cx="120" cy="120" r="112" fill="#f3f4f6" stroke="#6b7280" stroke-width="3" stroke-dasharray="7 6"/>
+  <circle cx="120" cy="120" r="94" fill="none" stroke="#9ca3af" stroke-width="2"/>
+  <!-- simple laurel arcs, left and right -->
+  <g fill="none" stroke="#6b7280" stroke-width="4" stroke-linecap="round">
+    <path d="M52 148 Q40 112 62 82"/>
+    <path d="M188 148 Q200 112 178 82"/>
+  </g>
+  <g fill="#6b7280">
+    <ellipse cx="56" cy="132" rx="4" ry="8" transform="rotate(-24 56 132)"/>
+    <ellipse cx="60" cy="108" rx="4" ry="8" transform="rotate(-38 60 108)"/>
+    <ellipse cx="70" cy="88" rx="4" ry="8" transform="rotate(-52 70 88)"/>
+    <ellipse cx="184" cy="132" rx="4" ry="8" transform="rotate(24 184 132)"/>
+    <ellipse cx="180" cy="108" rx="4" ry="8" transform="rotate(38 180 108)"/>
+    <ellipse cx="170" cy="88" rx="4" ry="8" transform="rotate(52 170 88)"/>
+  </g>
+  <text x="120" y="112" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="700" letter-spacing="2" fill="#374151">AASTU</text>
+  <text x="120" y="136" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.5" fill="#6b7280">PLACEHOLDER CREST</text>
+  <text x="120" y="154" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#9ca3af">NOT THE OFFICIAL LOGO</text>
+</svg>

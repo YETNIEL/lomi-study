@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# lomi-study api — install workspace deps, build the shared package, generate
+# the Prisma client, build the TypeScript, then at container start apply
+# migrations and start the API.
+
+FROM node:22-alpine
+WORKDIR /app
+RUN npm install -g pnpm@10.34.9
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml .npmrc ./
+COPY packages/shared ./packages/shared
+COPY apps/api ./apps/api
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @lomi-study/shared run build
+RUN pnpm --filter @lomi-study/api exec prisma generate
+RUN pnpm --filter @lomi-study/api run build
+# Certificate rendering needs a Chromium binary. Playwright's own download
+# (`npx playwright install chromium`) is the upstream default, but the api
+# image is Alpine-based and Playwright does not ship Alpine-compatible
+# browsers, so install the distro Chromium instead and point Playwright at
+# it (see src/config.ts PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH). The font and
+# crest copies below are the files the server renderer reads at runtime:
+# the api image does not contain apps/web, so they are copied in here.
+RUN apk add --no-cache chromium
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
+COPY apps/web/public/assets/fonts/NotoSansEthiopic.woff2 ./apps/api/assets/fonts/NotoSansEthiopic.woff2
+COPY apps/web/public/assets/branding/crest.placeholder.svg ./apps/api/assets/branding/crest.placeholder.svg
+RUN chmod +x /app/apps/api/docker-entrypoint.sh
+ENTRYPOINT ["/app/apps/api/docker-entrypoint.sh"]
+# The api worker confirms the entry file; convention is dist/index.js.
+CMD ["node", "apps/api/dist/index.js"]

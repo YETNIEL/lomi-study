@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.*
+!.env.example
+dist
+build
+.turbo
+coverage
+*.local
+.test-dist
+*.log
+.DS_Store
+apps/api/uploads/

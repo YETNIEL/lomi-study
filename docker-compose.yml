@@ -1,0 +1,83 @@
+# lomi-study — local and VPS stack.
+# Copy .env.example to .env and fill in the required values first.
+#   docker compose up --build          (web + api + db)
+#   docker compose --profile cache up  (also starts redis)
+# NOTE: `docker compose up` has NOT been verified in this VM (no Docker
+# here). See README.md. The api service needs DATABASE_URL at runtime;
+# the entrypoint runs `prisma migrate deploy` before starting the API.
+
+name: lomi-study
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lomi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-lomi_study}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - lomi-study-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lomi} -d ${POSTGRES_DB:-lomi_study}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    profiles:
+      - cache
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - lomi-study-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-lomi}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-lomi_study}
+      PORT: ${PORT:-3001}
+      APP_URL: ${APP_URL:-http://localhost}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      AI_MODEL_FAST: ${AI_MODEL_FAST:-}
+      AI_MODEL_QUALITY: ${AI_MODEL_QUALITY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      CREST_PATH: ${CREST_PATH:-/assets/branding/crest.placeholder.svg}
+      OFFICIAL_DRAFT: ${OFFICIAL_DRAFT:-true}
+    ports:
+      - "${PORT:-3001}:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-80}:80"
+
+volumes:
+  lomi-study-db-data:
+  lomi-study-redis-data:

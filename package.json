@@ -1,0 +1,36 @@
+{
+  "description": "lomi-study \u2014 multi-user study platform for AASTU students, built by Nebiyu Biniyam Solomon.",
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.9",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": "10.34.9"
+  },
+  "name": "lomi-study",
+  "packageManager": "pnpm@10.34.9",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --filter @lomi-study/api run build && pnpm --filter @lomi-study/web run build",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "lint": "eslint .",
+    "postinstall": "pnpm --filter @lomi-study/shared run build",
+    "prebuild": "pnpm --filter @lomi-study/shared run build",
+    "pretypecheck": "pnpm --filter @lomi-study/shared run build",
+    "test": "pnpm --filter @lomi-study/shared run test",
+    "typecheck": "pnpm --filter @lomi-study/shared run typecheck && pnpm --filter @lomi-study/api run typecheck"
+  },
+  "version": "0.1.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "prisma"
+    ]
+  }
+}
