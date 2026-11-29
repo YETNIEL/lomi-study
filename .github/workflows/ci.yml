@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  foundation:
+    name: typecheck, lint, tests, prisma validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Prisma validate
+        run: pnpm --filter @lomi-study/api exec prisma validate
+        env:
+          # validate only needs the variable to be present; it does not connect.
+          DATABASE_URL: postgresql://lomi:lomi@localhost:5432/lomi_study
+
+  build-api:
+    name: build api
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared package
+        run: pnpm --filter @lomi-study/shared run build
+      - name: Generate Prisma client
+        run: pnpm --filter @lomi-study/api exec prisma generate
+        env:
+          # generate does not connect; the variable only needs to be present.
+          DATABASE_URL: postgresql://lomi:lomi@localhost:5432/lomi_study
+      - run: pnpm --filter @lomi-study/api run build
+
+  build-web:
+    name: build web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lomi-study/web run build
