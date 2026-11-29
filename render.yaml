@@ -1,0 +1,90 @@
+# lomi-study — free-tier deployment (Render + Neon)
+#
+# One-click Blueprint: Render reads this file and creates both services.
+# No card is needed anywhere: Render free web service + free static site,
+# Neon free Postgres. The VPS deployment stays the production path and is
+# documented separately in docs/DEPLOY.md — this file does NOT replace it.
+#
+# After the Blueprint is created in the Render dashboard, two values must
+# be filled in by hand (they are secrets and are never committed):
+#   - DATABASE_URL on lomi-study-api  (Neon pooled connection string)
+#   - ADMIN_PASSWORD on lomi-study-api (temporary seed-admin password;
+#     the app forces a password change on first login)
+# Then trigger a manual deploy of lomi-study-api.
+#
+# IMPORTANT — service names decide the public URLs. If Render renames a
+# service because a name is taken, update APP_URL below and the rewrite
+# destination on lomi-study-web to the real URLs and re-sync the Blueprint.
+
+services:
+  # --- API: Fastify + Prisma, Node native runtime (NOT Docker) ---
+  - type: web
+    name: lomi-study-api
+    runtime: node
+    region: frankfurt
+    plan: free # 0.1 CPU, 512 MB RAM; sleeps after 15 min idle
+    buildCommand: >-
+      corepack enable &&
+      corepack prepare pnpm@10.34.9 --activate &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @lomi-study/shared run build &&
+      pnpm --filter @lomi-study/api run prisma:generate &&
+      pnpm --filter @lomi-study/api run build
+    # Free plans have no preDeployCommand, so migrations + the idempotent
+    # template seed run here before the server starts — the same order as
+    # apps/api/docker-entrypoint.sh (migrate -> seed -> start).
+    startCommand: >-
+      pnpm --filter @lomi-study/api run prisma:migrate &&
+      pnpm --filter @lomi-study/api run seed &&
+      pnpm --filter @lomi-study/api run start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false # Set in the dashboard: Neon POOLED connection string.
+      - key: APP_URL
+        # MUST be the public web origin, exactly: the API's CSRF Origin
+        # check and the verify-link builder both use this value.
+        value: https://lomi-study-web.onrender.com
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: nebiyubiniyams@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false # Set in the dashboard: temporary seed-admin password (>= 12 chars).
+      - key: OFFICIAL_DRAFT
+        value: "true"
+      - key: CREST_PATH
+        value: /assets/branding/crest.placeholder.svg
+      # No ANTHROPIC_API_KEY: AI features honestly answer AI_NOT_CONFIGURED.
+      # No SMTP_*: verification / reset links are server-logged only.
+
+  # --- Web: React SPA as a Render static site (global CDN, never sleeps) ---
+  - type: web
+    name: lomi-study-web
+    runtime: static
+    buildCommand: >-
+      corepack enable &&
+      corepack prepare pnpm@10.34.9 --activate &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @lomi-study/shared run build &&
+      pnpm --filter @lomi-study/web run build
+    staticPublishPath: apps/web/dist
+    routes:
+      # Same-origin auth: the SPA calls /api/v1 (VITE_API_BASE default) on
+      # its own origin, and this rewrite proxies it to the API service.
+      # That keeps the httpOnly SameSite=Lax session cookie working — the
+      # cookie is set on the web origin, and the API's Origin check sees
+      # APP_URL. Without this proxy, login would not stick.
+      - type: rewrite
+        source: /api/*
+        destination: https://lomi-study-api.onrender.com/api/*
+      # SPA fallback: every other path serves the app shell.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    # No envVars: VITE_API_BASE defaults to /api/v1 and VITE_APP_URL
+    # defaults to window.location.origin (see apps/web/src/config.ts).
