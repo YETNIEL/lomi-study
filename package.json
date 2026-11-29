@@ -24,7 +24,8 @@
     "prebuild": "pnpm --filter @lomi-study/shared run build",
     "pretypecheck": "pnpm --filter @lomi-study/shared run build",
     "test": "pnpm --filter @lomi-study/shared run test",
-    "typecheck": "pnpm --filter @lomi-study/shared run typecheck && pnpm --filter @lomi-study/api run typecheck"
+    "typecheck": "pnpm --filter @lomi-study/shared run typecheck && pnpm --filter @lomi-study/api run typecheck",
+    "vercel:build": "pnpm --filter @lomi-study/shared run build && pnpm --filter @lomi-study/api run prisma:generate && pnpm --filter @lomi-study/api run build && DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" pnpm --filter @lomi-study/api run prisma:migrate && DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" pnpm --filter @lomi-study/api run seed && pnpm --filter @lomi-study/web run build"
   },
   "version": "0.1.0",
   "pnpm": {

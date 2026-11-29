@@ -48,7 +48,11 @@ behind the single VPS server — no CORS, no cookie-domain work.
   config (`maxDuration: 300`, `regions: ["fra1"]` — Frankfurt,
   closest to the Neon database in `eu-central-1`).
   `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` is set for the build so the
-  Playwright postinstall does not try to download a browser.
+  Playwright postinstall does not try to download a browser. The build
+  command itself lives in the root `package.json` as the `vercel:build`
+  script and `vercel.json` only calls `pnpm vercel:build` — Vercel's
+  dashboard rejects build commands longer than 256 characters and the
+  full chain is ~375.
 - **`apps/api/src/index.ts`** — one-word change: `ensureSeedAdmin` is
   now exported so the serverless entry can call it. No behaviour
   change; the long-lived server calls it the same way.

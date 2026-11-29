@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "build": { "env": { "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1" } },
-  "buildCommand": "pnpm --filter @lomi-study/shared run build && pnpm --filter @lomi-study/api run prisma:generate && pnpm --filter @lomi-study/api run build && DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" pnpm --filter @lomi-study/api run prisma:migrate && DATABASE_URL=\"${DIRECT_DATABASE_URL:-$DATABASE_URL}\" pnpm --filter @lomi-study/api run seed && pnpm --filter @lomi-study/web run build",
+  "buildCommand": "pnpm vercel:build",
   "functions": { "api/index.ts": { "maxDuration": 300, "regions": ["fra1"] } },
   "installCommand": "corepack enable && corepack prepare pnpm@10.34.9 --activate && pnpm install --frozen-lockfile",
   "outputDirectory": "apps/web/dist",
